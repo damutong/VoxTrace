@@ -1,0 +1,131 @@
+# =============================================================================
+# Project Specs (Local Design & Prototype Reference)
+# =============================================================================
+specs/
+
+# =============================================================================
+# AI Coding Agent Directories & Local Indexes
+# =============================================================================
+.agent/
+.agents/
+_agent/
+_agents/
+.gemini/
+.claude/
+.claude-mem/
+.codex/
+.cursor/
+.windsurf/
+.codeium/
+.cline/
+.roo/
+.aider*/
+.continue/
+.copilot/
+.trae/
+.kiro/
+.opencode/
+.junie/
+.augment/
+.goose/
+.devin/
+.bolt/
+.serena/
+.mcp/
+.codegraph/
+.code-review-graph/
+
+# =============================================================================
+# Offline ASR Model Weights & Temp Downloads (Never bundle 290MB models in Git)
+# =============================================================================
+/models/
+*.onnx
+*.ort
+*.tflite
+*.gguf
+*.bin
+*.tmp
+*.part
+
+# =============================================================================
+# Flutter / Dart
+# =============================================================================
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+doc/api/
+app.*.symbols
+app.*.map.json
+flutter_*.png
+
+# =============================================================================
+# Android / Gradle / Signing Secrets
+# =============================================================================
+.gradle/
+**/android/.gradle/
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+**/android/captures/
+**/android/local.properties
+**/android/key.properties
+**/android/**/GeneratedPluginRegistrant.java
+*.apk
+*.aab
+*.dex
+*.jks
+*.keystore
+
+# =============================================================================
+# iOS / macOS / Desktop (Future Flutter Targets)
+# =============================================================================
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/ephemeral/
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Runner/GeneratedPluginRegistrant.*
+**/macos/Flutter/ephemeral/
+**/macos/Pods/
+**/linux/flutter/ephemeral/
+**/windows/flutter/ephemeral/
+xcuserdata/
+DerivedData/
+
+# =============================================================================
+# Environment, Logs, IDE & OS
+# =============================================================================
+.env
+.env.*
+!.env.example
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+tmp/
+temp/
+
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+*.swp
+*.swo
+*~
+
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/

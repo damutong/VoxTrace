@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 左侧淡雅微声波涟漪 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#A1A1AA"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M38.7,50.5 Q35.6,55.0 38.7,59.5" />
+
+    <!-- 内耳蜗柔和弧线 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8A8A93"
+        android:strokeWidth="2.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M50.3,46.2 C54.2,43.0 60.2,45.8 59.1,51.6 C58.2,55.4 54.2,56.7 52.0,59.3" />
+
+    <!-- 极简外耳廓连续贝塞尔几何线条（暖石墨炭灰） -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2E2E34"
+        android:strokeWidth="3.3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M43.4,46.0 C43.4,36.7 55.9,34.2 62.3,40.0 C68.3,45.3 67.5,55.4 61.0,61.5 C57.2,65.1 56.5,70.9 50.5,71.4 C46.2,71.6 44.3,68.3 44.9,65.3" />
+
+    <!-- 耳道听觉焦点克制微红圆点 -->
+    <path
+        android:fillColor="#E5484D"
+        android:pathData="M51.4,50.9 A2.8,2.8 0 1,1 51.4,56.5 A2.8,2.8 0 1,1 51.4,50.9 Z" />
+</vector>
