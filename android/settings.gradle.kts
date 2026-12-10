@@ -10,28 +10,33 @@ pluginManagement {
 
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
+    val isCi = System.getenv("GITHUB_ACTIONS") == "true"
     repositories {
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://maven.aliyun.com/repository/central") }
-        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
-        maven { url = uri("https://storage.flutter-io.cn/download.flutter.io") }
+        if (!isCi) {
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/central") }
+            maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+            maven { url = uri("https://storage.flutter-io.cn/download.flutter.io") }
+        }
         google()
         mavenCentral()
         gradlePluginPortal()
     }
 }
 
-gradle.beforeProject {
-    buildscript.repositories.apply {
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://maven.aliyun.com/repository/central") }
-        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
-        maven { url = uri("https://storage.flutter-io.cn/download.flutter.io") }
-    }
-    repositories.apply {
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://maven.aliyun.com/repository/central") }
-        maven { url = uri("https://storage.flutter-io.cn/download.flutter.io") }
+if (System.getenv("GITHUB_ACTIONS") != "true") {
+    gradle.beforeProject {
+        buildscript.repositories.apply {
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/central") }
+            maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+            maven { url = uri("https://storage.flutter-io.cn/download.flutter.io") }
+        }
+        repositories.apply {
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/central") }
+            maven { url = uri("https://storage.flutter-io.cn/download.flutter.io") }
+        }
     }
 }
 

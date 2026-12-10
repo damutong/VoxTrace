@@ -1,0 +1,141 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    name: Test, Build <30MB APK & Publish Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install SQLite3 library for sqflite_common_ffi unit tests
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Setup Flutter 3.35.1
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.1'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dart & Flutter dependencies
+        run: flutter pub get
+
+      - name: Static analysis & zero-network privacy isolation check
+        run: |
+          flutter analyze
+          DIO_REFS=$(grep -rn "package:dio" lib/ | grep -v "lib/data/model_downloader.dart" || true)
+          if [ -n "$DIO_REFS" ]; then
+            echo "::error::Unexpected network dependency found outside model_downloader.dart:"
+            echo "$DIO_REFS"
+            exit 1
+          fi
+
+      - name: Run unit & widget tests
+        run: flutter test
+
+      - name: Build slimmed arm64-v8a Release APK
+        run: |
+          flutter build apk \
+            --release \
+            --split-per-abi \
+            --tree-shake-icons \
+            --target-platform android-arm64
+
+      - name: Verify APK < 30MB redline & package release assets
+        id: pkg
+        run: |
+          RAW_APK="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          if [ ! -f "$RAW_APK" ]; then
+            echo "::error::APK output not found at $RAW_APK"
+            exit 1
+          fi
+
+          SIZE_BYTES=$(stat -c%s "$RAW_APK")
+          MAX_BYTES=$((30 * 1024 * 1024))
+          SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $SIZE_BYTES / (1024 * 1024)}")
+          echo "Built APK size: ${SIZE_MB} MB (${SIZE_BYTES} bytes)"
+
+          if [ "$SIZE_BYTES" -ge "$MAX_BYTES" ]; then
+            echo "::error::APK size ${SIZE_MB} MB exceeds the 30 MB lightweight redline!"
+            exit 1
+          fi
+
+          PUB_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG_NAME="${GITHUB_REF#refs/tags/}"
+          else
+            TAG_NAME="v${PUB_VER}"
+          fi
+
+          OUT_APK="VoxTrace-${TAG_NAME}-arm64-v8a.apk"
+          cp "$RAW_APK" "$OUT_APK"
+          sha256sum "$OUT_APK" > "${OUT_APK}.sha256"
+          SHA256_VAL=$(awk '{print $1}' "${OUT_APK}.sha256")
+
+          echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_file=${OUT_APK}" >> "$GITHUB_OUTPUT"
+          echo "sha_file=${OUT_APK}.sha256" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256_VAL}" >> "$GITHUB_OUTPUT"
+          echo "size_mb=${SIZE_MB}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pkg.outputs.apk_file }}
+          path: |
+            ${{ steps.pkg.outputs.apk_file }}
+            ${{ steps.pkg.outputs.sha_file }}
+          retention-days: 30
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.pkg.outputs.tag }}
+          APK_FILE: ${{ steps.pkg.outputs.apk_file }}
+          SHA_FILE: ${{ steps.pkg.outputs.sha_file }}
+          SHA256_VAL: ${{ steps.pkg.outputs.sha256 }}
+          SIZE_MB: ${{ steps.pkg.outputs.size_mb }}
+        run: |
+          cat <<EOF > release_notes.md
+          ## 聆微 (VoxTrace) ${TAG} · Android 离线语音转文字安装包
+
+          - **适用架构**：Android \`arm64-v8a\`（Android 7.0 – Android 16+ 主流 64 位手机）
+          - **安装包大小**：\`${SIZE_MB} MB\`（不含离线语音权重，首次打开支持魔搭国内高速源 / 备用源按需下载并永久断网使用）
+          - **SHA-256 校验值**：\`${SHA256_VAL}\`
+          - **对应提交**：\`${GITHUB_SHA::7}\`
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_FILE" "$SHA_FILE" --clobber
+            gh release edit "$TAG" --title "聆微 VoxTrace ${TAG}" --notes-file release_notes.md
+          else
+            gh release create "$TAG" "$APK_FILE" "$SHA_FILE" \
+              --title "聆微 VoxTrace ${TAG}" \
+              --notes-file release_notes.md \
+              --latest
+          fi

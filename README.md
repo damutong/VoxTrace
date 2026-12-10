@@ -3,6 +3,11 @@
 > **聆微语迹，留住每一句转瞬即逝的想法**  
 > 轻量极简、100% 本地离线的移动端语音转文字（ASR）开源工具（Flutter · Android 优先 · MIT License）。
 
+[![Build & Release Android APK](https://github.com/damutong/VoxTrace/actions/workflows/release.yml/badge.svg)](https://github.com/damutong/VoxTrace/actions/workflows/release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/damutong/VoxTrace?label=Android%20APK&color=E5484D)](https://github.com/damutong/VoxTrace/releases/latest)
+
+> **直接下载安装（Android 64 位）**：前往 [**GitHub Releases**](https://github.com/damutong/VoxTrace/releases/latest) 下载最新 `VoxTrace-v*-arm64-v8a.apk`（约 `23.7 MB`）。
+
 ---
 
 ## 界面预览
