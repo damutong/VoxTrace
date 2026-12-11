@@ -1,25 +1,38 @@
-name: Build & Release Android APK
+name: Build & Release Mobile Packages (Android & iOS)
 
 on:
   push:
     branches:
       - main
+      - dev
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: mobile-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-and-release:
-    name: Test, Build <30MB APK & Publish Release
+  # ===========================================================================
+  # Job 1: Android Static Check, Unit/Widget Tests & <30MB arm64-v8a APK Build
+  # ===========================================================================
+  build-android:
+    name: Test & Build Android APK (<30MB)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.pkg.outputs.tag }}
+      apk_file: ${{ steps.pkg.outputs.apk_file }}
+      sha_file: ${{ steps.pkg.outputs.sha_file }}
+      sha256: ${{ steps.pkg.outputs.sha256 }}
+      size_mb: ${{ steps.pkg.outputs.size_mb }}
 
     steps:
       - name: Checkout repository
@@ -78,7 +91,7 @@ jobs:
           SIZE_BYTES=$(stat -c%s "$RAW_APK")
           MAX_BYTES=$((30 * 1024 * 1024))
           SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $SIZE_BYTES / (1024 * 1024)}")
-          echo "Built APK size: ${SIZE_MB} MB (${SIZE_BYTES} bytes)"
+          echo "Built Android APK size: ${SIZE_MB} MB (${SIZE_BYTES} bytes)"
 
           if [ "$SIZE_BYTES" -ge "$MAX_BYTES" ]; then
             echo "::error::APK size ${SIZE_MB} MB exceeds the 30 MB lightweight redline!"
@@ -103,38 +116,166 @@ jobs:
           echo "sha256=${SHA256_VAL}" >> "$GITHUB_OUTPUT"
           echo "size_mb=${SIZE_MB}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK build artifact
+      - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.pkg.outputs.apk_file }}
+          name: android-release-apk
           path: |
             ${{ steps.pkg.outputs.apk_file }}
             ${{ steps.pkg.outputs.sha_file }}
           retention-days: 30
 
+  # ===========================================================================
+  # Job 2: iOS Unsigned Release IPA Build on macOS + Xcode
+  # ===========================================================================
+  build-ios:
+    name: Build iOS Unsigned IPA (macOS Xcode)
+    runs-on: macos-latest
+    timeout-minutes: 35
+    outputs:
+      ipa_file: ${{ steps.ipa.outputs.ipa_file }}
+      sha_file: ${{ steps.ipa.outputs.sha_file }}
+      sha256: ${{ steps.ipa.outputs.sha256 }}
+      size_mb: ${{ steps.ipa.outputs.size_mb }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter 3.35.1
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.1'
+          channel: 'stable'
+          cache: true
+
+      - name: Cache CocoaPods Pods directory
+        uses: actions/cache@v4
+        with:
+          path: ios/Pods
+          key: ${{ runner.os }}-pods-${{ hashFiles('pubspec.lock', 'ios/Podfile') }}
+          restore-keys: |
+            ${{ runner.os }}-pods-
+
+      - name: Install Flutter & CocoaPods dependencies
+        run: flutter pub get
+
+      - name: Build iOS Release Runner.app (--no-codesign)
+        run: |
+          flutter build ios \
+            --release \
+            --no-codesign \
+            --tree-shake-icons
+
+      - name: Strip Web-only WASM assets & package unsigned IPA
+        id: ipa
+        run: |
+          APP_BUNDLE="build/ios/iphoneos/Runner.app"
+          if [ ! -d "$APP_BUNDLE" ]; then
+            echo "::error::Runner.app not found at $APP_BUNDLE"
+            exit 1
+          fi
+
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_BUNDLE" Payload/Runner.app
+
+          # Remove Web-only WASM/JS assets pulled in by multi-platform plugins (~17 MB savings)
+          rm -rf Payload/Runner.app/Frameworks/App.framework/flutter_assets/packages/sherpa_onnx_web
+          rm -rf Payload/Runner.app/Frameworks/App.framework/flutter_assets/packages/record_web
+
+          PUB_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG_NAME="${GITHUB_REF#refs/tags/}"
+          else
+            TAG_NAME="v${PUB_VER}"
+          fi
+
+          OUT_IPA="VoxTrace-${TAG_NAME}-ios-unsigned.ipa"
+          ditto -c -k --sequesterRsrc --keepParent Payload "$OUT_IPA"
+          shasum -a 256 "$OUT_IPA" > "${OUT_IPA}.sha256"
+          SHA256_VAL=$(awk '{print $1}' "${OUT_IPA}.sha256")
+
+          SIZE_BYTES=$(stat -f%z "$OUT_IPA")
+          SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $SIZE_BYTES / (1024 * 1024)}")
+          echo "Built iOS Unsigned IPA size: ${SIZE_MB} MB (${SIZE_BYTES} bytes)"
+
+          echo "ipa_file=${OUT_IPA}" >> "$GITHUB_OUTPUT"
+          echo "sha_file=${OUT_IPA}.sha256" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256_VAL}" >> "$GITHUB_OUTPUT"
+          echo "size_mb=${SIZE_MB}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload iOS Unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: |
+            ${{ steps.ipa.outputs.ipa_file }}
+            ${{ steps.ipa.outputs.sha_file }}
+          retention-days: 30
+
+  # ===========================================================================
+  # Job 3: Auto-Publish Android APK + iOS IPA to GitHub Releases (main & tags)
+  # ===========================================================================
+  publish-release:
+    name: Publish Android APK & iOS IPA to GitHub Releases
+    needs:
+      - build-android
+      - build-ios
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Android & iOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.pkg.outputs.tag }}
-          APK_FILE: ${{ steps.pkg.outputs.apk_file }}
-          SHA_FILE: ${{ steps.pkg.outputs.sha_file }}
-          SHA256_VAL: ${{ steps.pkg.outputs.sha256 }}
-          SIZE_MB: ${{ steps.pkg.outputs.size_mb }}
+          TAG: ${{ needs.build-android.outputs.tag }}
+          APK_FILE: ${{ needs.build-android.outputs.apk_file }}
+          APK_SHA_FILE: ${{ needs.build-android.outputs.sha_file }}
+          APK_SHA256: ${{ needs.build-android.outputs.sha256 }}
+          APK_SIZE_MB: ${{ needs.build-android.outputs.size_mb }}
+          IPA_FILE: ${{ needs.build-ios.outputs.ipa_file }}
+          IPA_SHA_FILE: ${{ needs.build-ios.outputs.sha_file }}
+          IPA_SHA256: ${{ needs.build-ios.outputs.sha256 }}
+          IPA_SIZE_MB: ${{ needs.build-ios.outputs.size_mb }}
         run: |
-          cat <<EOF > release_notes.md
-          ## 聆微 (VoxTrace) ${TAG} · Android 离线语音转文字安装包
+          cd release-assets
+          ls -lh
 
-          - **适用架构**：Android \`arm64-v8a\`（Android 7.0 – Android 16+ 主流 64 位手机）
-          - **安装包大小**：\`${SIZE_MB} MB\`（不含离线语音权重，首次打开支持魔搭国内高速源 / 备用源按需下载并永久断网使用）
-          - **SHA-256 校验值**：\`${SHA256_VAL}\`
+          cat <<EOF > release_notes.md
+          ## 聆微 (VoxTrace) ${TAG} · Android & iOS 100% 本地离线语音转文字安装包
+
+          ### 1. Android 安装包（直接安装）
+          - **文件**：\`${APK_FILE}\`（\`${APK_SIZE_MB} MB\` · \`arm64-v8a\`，Android 7.0 – Android 16+）
+          - **SHA-256**：\`${APK_SHA256}\`
+
+          ### 2. iOS 未签名安装包（支持 Windows / macOS 免费自签安装）
+          - **文件**：\`${IPA_FILE}\`（\`${IPA_SIZE_MB} MB\` · iOS 13.0+ iPhone / iPad）
+          - **SHA-256**：\`${IPA_SHA256}\`
+          - **自签安装方式**：使用 [Sideloadly](https://sideloadly.io/) 或 [AltStore](https://altstore.io/) 连接 iPhone，拖入 \`${IPA_FILE}\` 并输入个人免费 Apple ID 即可签名安装（安装后在 iPhone「设置 → 通用 → VPN 与设备管理」中信任开发者证书）。
+
+          ---
+          - **离线隐私说明**：安装包不内置大模型权重；首次启动支持 **ModelScope 魔搭国内直连 / 全球备用源**按需下载并校验离线引擎，就绪后可永久开启**飞行模式**使用。
           - **对应提交**：\`${GITHUB_SHA::7}\`
           EOF
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_FILE" "$SHA_FILE" --clobber
+            gh release upload "$TAG" "$APK_FILE" "$APK_SHA_FILE" "$IPA_FILE" "$IPA_SHA_FILE" --clobber
             gh release edit "$TAG" --title "聆微 VoxTrace ${TAG}" --notes-file release_notes.md
           else
-            gh release create "$TAG" "$APK_FILE" "$SHA_FILE" \
+            gh release create "$TAG" "$APK_FILE" "$APK_SHA_FILE" "$IPA_FILE" "$IPA_SHA_FILE" \
               --title "聆微 VoxTrace ${TAG}" \
               --notes-file release_notes.md \
               --latest

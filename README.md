@@ -1,12 +1,14 @@
 # 聆微 (VoxTrace)
 
 > **聆微语迹，留住每一句转瞬即逝的想法**  
-> 轻量极简、100% 本地离线的移动端语音转文字（ASR）开源工具（Flutter · Android 优先 · MIT License）。
+> **轻量极简、100% 本地离线的移动端语音转文字（ASR）开源工具（Flutter · Android & iOS · MIT License）。**
 
-[![Build & Release Android APK](https://github.com/damutong/VoxTrace/actions/workflows/release.yml/badge.svg)](https://github.com/damutong/VoxTrace/actions/workflows/release.yml)
-[![Latest Release](https://img.shields.io/github/v/release/damutong/VoxTrace?label=Android%20APK&color=E5484D)](https://github.com/damutong/VoxTrace/releases/latest)
+[![Build & Release Mobile Packages](https://github.com/damutong/VoxTrace/actions/workflows/release.yml/badge.svg)](https://github.com/damutong/VoxTrace/actions/workflows/release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/damutong/VoxTrace?label=APK%20%2F%20IPA&color=E5484D)](https://github.com/damutong/VoxTrace/releases/latest)
 
-> **直接下载安装（Android 64 位）**：前往 [**GitHub Releases**](https://github.com/damutong/VoxTrace/releases/latest) 下载最新 `VoxTrace-v*-arm64-v8a.apk`（约 `23.7 MB`）。
+> **安装包直接下载**：前往 [**GitHub Releases**](https://github.com/damutong/VoxTrace/releases/latest)
+> - **Android（64 位直装）**：下载 `VoxTrace-v*-arm64-v8a.apk`（约 `23.7 MB`）直接安装。
+> - **iOS（免越狱免费自签）**：下载 `VoxTrace-v*-ios-unsigned.ipa`，在 Windows 或 macOS 上通过 **Sideloadly** / **AltStore** 使用个人免费 Apple ID 签名安装至 iPhone（详见下方 iOS 安装说明）。
 
 ---
 
@@ -62,13 +64,29 @@
 - **复制全文**：点击结果页底栏左侧 **「复制全文」**，一键将标题与纯文本正文复制到剪贴板（带轻触觉反馈与绿勾状态提示）。
 - **分享与导出**：点击结果页底栏右侧 **「分享与导出」** 打开统一抽屉：
   1. 在顶部分段开关选择输出格式：**`纯文本`**、**`Markdown`**（带时间戳列表）或 **`SRT 字幕`**（标准 `HH:MM:SS,mmm --> HH:MM:SS,mmm` 字幕时间轴），右上角实时计算总字数。
-  2. **直存手机本地文件**：点击黑色主按钮 **「保存至手机 Download (...)」**，文件将直接写入手机公共存储 `Download/VoxTrace/` 目录（无需重复弹出分享面板，可直接用文件管理器或电脑 USB 查看）。
+  2. **直存手机本地文件**：点击黑色主按钮，Android 端将直接写入公共存储 `Download/VoxTrace/` 目录；iOS 端将写入 **「文件」App → 我的 iPhone → 聆微 → VoxTrace** 目录（均无需重复弹出分享面板）。
   3. **跨应用快捷转发**：点击下方应用网格（微信、飞书、钉钉、Notion、备忘录、系统分享），自动按所选格式复制兜底并唤起系统分享发送给对应 App。
 
 ### 6. 主题外观切换、模型重校验与记录删除
 - **切换浅色 / 深色模式**：点击首页悬浮坞右侧 **「关于」**，点击 **「暖纸白极简模式 / 深炭黑工业模式」** 卡片即可即时切换。
 - **手动复检模型完整性**：点击首页右上角绿色 **「本地引擎就绪」** 胶囊，可随时对本地模型文件执行全量 `SHA-256` 完整性核验。
 - **删除本地记录**：在首页将任意记录卡片**向左滑动**并确认，即可从本地 SQLite 级联移除该记录及对应的物理录音文件。
+
+---
+
+## iOS 版本安装说明（无 Mac / 免费 Apple ID 自签方案）
+
+仓库通过 GitHub Actions `macos-latest` 自动构建未签名的 `VoxTrace-v*-ios-unsigned.ipa`（支持 iOS 13.0+，已开启 `UIBackgroundModes: audio` 锁屏后台录音与「文件」App 导出共享）：
+
+1. 在电脑（Windows 或 macOS）安装免费自签工具 [**Sideloadly**](https://sideloadly.io/)（Windows 需同时安装官方非商店版 iTunes 与 iCloud 驱动）或 [**AltStore**](https://altstore.io/)。
+2. 从 [**GitHub Releases**](https://github.com/damutong/VoxTrace/releases/latest)（或 `dev` 分支 GitHub Actions 构建产物的 `ios-unsigned-ipa`）下载 `VoxTrace-v*-ios-unsigned.ipa`。
+3. 用数据线将 iPhone 连接电脑并在手机上点击「信任此电脑」，打开 Sideloadly：
+   - 拖入 `VoxTrace-v*-ios-unsigned.ipa`；
+   - 输入你的个人 Apple ID 账号点击 **Start** 完成自动签名与安装。
+4. 首次安装在 iPhone 上打开：
+   - 进入 **设置 → 通用 → VPN 与设备管理**，点击你的 Apple ID 开发者证书并选择 **「信任」**；
+   - iOS 16+ 若提示需开启开发者模式，进入 **设置 → 隐私与安全性 → 开发者模式** 开启并重启即可。
+   - *(注：Apple 免费个人证书有效期为 7 天，到期后用 Sideloadly / AltStore 原地覆盖重签即可，本地 SQLite 纪要、录音与已下载的 290MB 离线语音模型均完整保留不会丢失。)*
 
 ---
 
@@ -93,8 +111,11 @@ flutter test
 # 4. 连接真机或模拟器调试运行
 flutter run
 
-# 5. 构建瘦身版 arm64-v8a Release 安装包（< 30MB）
+# 5. 构建瘦身版 Android arm64-v8a Release 安装包（< 30MB）
 flutter build apk --release --split-per-abi --tree-shake-icons --target-platform android-arm64
+
+# 6. 构建 iOS 未签名 Release 应用包（需 macOS + Xcode 环境，或交由 GitHub Actions 自动构建）
+flutter build ios --release --no-codesign --tree-shake-icons
 ```
 
 构建产物位于：`build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`。

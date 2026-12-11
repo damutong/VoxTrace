@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -82,6 +84,9 @@ class _ShareBottomSheetState extends ConsumerState<ShareBottomSheet> {
     final int charCount = svc.countCharacters(widget.memo, _format);
     final String fileNamePreview =
         '${ShareExportService.sanitizeFileName(widget.memo.title)}.${_format.extension}';
+    final String saveBtnLabel = Platform.isIOS
+        ? '保存至 iPhone「文件」($fileNamePreview)'
+        : '保存至手机 Download ($fileNamePreview)';
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -178,7 +183,7 @@ class _ShareBottomSheetState extends ConsumerState<ShareBottomSheet> {
             onPressed: _isSavingFile ? null : _handleSaveToDownloads,
             icon: const Icon(Icons.download_done_rounded, size: 17),
             label: Text(
-              '保存至手机 Download ($fileNamePreview)',
+              saveBtnLabel,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: VoxTraceTypography.sans(

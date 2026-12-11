@@ -62,8 +62,8 @@ class NativeAudioDecoder {
       );
     }
 
-    if (!Platform.isAndroid) {
-      throw UnsupportedError('原生 MediaCodec 音频解码仅在 Android 平台启用');
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      throw UnsupportedError('原生音频解码仅在 Android 与 iOS 平台启用');
     }
 
     final Map<Object?, Object?>? res =
